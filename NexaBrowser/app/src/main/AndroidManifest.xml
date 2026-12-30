@@ -27,5 +27,9 @@
                 <data android:scheme="https" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".IncognitoActivity"
+            android:exported="false"
+            android:process=":nexa_private" />
     </application>
 </manifest>
