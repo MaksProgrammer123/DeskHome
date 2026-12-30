@@ -90,7 +90,7 @@ jobs:
           old_scroll = "if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)"
           new_scroll = "if (messages.isNotEmpty()) coroutineScope.launch { listState.animateScrollToItem(messages.size - 1) }"
           if old_scroll in chat:
-              chat = chat.replace(old_scroll, new_scroll, 1)
+              chat = chat.replace(old_scroll, new_scroll)
           elif new_scroll not in chat:
               raise SystemExit("Expected scroll callback not found in ChatScreen.kt")
           chat_path.write_text(chat)
