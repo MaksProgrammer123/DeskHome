@@ -50,13 +50,16 @@ jobs:
 
       - name: Reassemble DeskHome source
         run: |
-          cat archive/part01.b64 archive/part02.b64 archive/part02b.b64 archive/part03.b64 archive/part04.b64 archive/part05.b64 archive/part06.b64 archive/part07.b64 archive/part08.b64 archive/part09.b64 archive/part10.b64 | tr -d '\r\n' | base64 --decode > /tmp/DeskHome-source.zip
+          cat archive/part01.b64 archive/part02.b64 archive/part02b.b64 archive/part03.b64 archive/part04.b64 archive/part05.b64 archive/part06.b64 archive/part07.b64 archive/part08.b64 archive/fix09a.b64 archive/fix09b.b64 archive/fix09c.b64 archive/part10.b64 | tr -d '\r\n' | base64 --decode > /tmp/DeskHome-source.zip
           unzip -t /tmp/DeskHome-source.zip
           mkdir -p /tmp/deskhome-source
           unzip -q /tmp/DeskHome-source.zip -d /tmp/deskhome-source
           test -f /tmp/deskhome-source/DeskHome/app/build.gradle.kts
-          cp -a /tmp/deskhome-source/DeskHome/. .
-          chmod +x ./gradlew
+          cp -a /tmp/deskhome-source/DeskHome/app ./app
+          cp -a /tmp/deskhome-source/DeskHome/settings.gradle.kts ./settings.gradle.kts
+          cp -a /tmp/deskhome-source/DeskHome/build.gradle.kts ./build.gradle.kts
+          cp -a /tmp/deskhome-source/DeskHome/gradle.properties ./gradle.properties
+          cp -a /tmp/deskhome-source/DeskHome/README.md ./README.md
 
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
