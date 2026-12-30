@@ -65,7 +65,8 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          root = Path("$RUNNER_TEMP") / "smsoa-source/Smsoa/app/src/main/java/com/smsoa/messenger"
+          import os
+          root = Path(os.environ["RUNNER_TEMP"]) / "smsoa-source/Smsoa/app/src/main/java/com/smsoa/messenger"
           chat_path = root / "ui/screens/ChatScreen.kt"
           chat = chat_path.read_text()
           if "import androidx.compose.runtime.rememberCoroutineScope" not in chat:
