@@ -46,7 +46,7 @@ jobs:
       - name: Install Android SDK components
         run: |
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0"
 
       - name: Reassemble DeskHome source
         run: |
@@ -56,6 +56,7 @@ jobs:
           unzip -q /tmp/DeskHome-source.zip -d /tmp/deskhome-source
           test -f /tmp/deskhome-source/DeskHome/app/build.gradle.kts
           cp -a /tmp/deskhome-source/DeskHome/app ./app
+          cp -f overrides/app/build.gradle.kts ./app/build.gradle.kts
           cp -a /tmp/deskhome-source/DeskHome/settings.gradle.kts ./settings.gradle.kts
           cp -a /tmp/deskhome-source/DeskHome/build.gradle.kts ./build.gradle.kts
           cp -a /tmp/deskhome-source/DeskHome/gradle.properties ./gradle.properties
