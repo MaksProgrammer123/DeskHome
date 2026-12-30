@@ -60,6 +60,58 @@ jobs:
           tar -xJf /tmp/Smsoa-project.tar.xz -C "$RUNNER_TEMP/smsoa-source"
           test -f "$RUNNER_TEMP/smsoa-source/Smsoa/app/build.gradle.kts"
 
+      - name: Apply Kotlin compilation fixes
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("$RUNNER_TEMP") / "smsoa-source/Smsoa/app/src/main/java/com/smsoa/messenger"
+          chat_path = root / "ui/screens/ChatScreen.kt"
+          chat = chat_path.read_text()
+          if "import androidx.compose.runtime.rememberCoroutineScope" not in chat:
+              chat = chat.replace(
+                  "import androidx.compose.runtime.remember\n",
+                  "import androidx.compose.runtime.remember\nimport androidx.compose.runtime.rememberCoroutineScope\n",
+                  1
+              )
+          if "import kotlinx.coroutines.launch" not in chat:
+              chat = chat.replace(
+                  "import java.util.Locale\n",
+                  "import java.util.Locale\nimport kotlinx.coroutines.launch\n",
+                  1
+              )
+          if "val coroutineScope = rememberCoroutineScope()" not in chat:
+              chat = chat.replace(
+                  "    val listState = rememberLazyListState()\n",
+                  "    val listState = rememberLazyListState()\n    val coroutineScope = rememberCoroutineScope()\n",
+                  1
+              )
+          old_scroll = "if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)"
+          new_scroll = "if (messages.isNotEmpty()) coroutineScope.launch { listState.animateScrollToItem(messages.size - 1) }"
+          if old_scroll in chat:
+              chat = chat.replace(old_scroll, new_scroll, 1)
+          elif new_scroll not in chat:
+              raise SystemExit("Expected scroll callback not found in ChatScreen.kt")
+          chat_path.write_text(chat)
+
+          length_path = root / "util/SmsLengthCalculator.kt"
+          length = length_path.read_text()
+          old_units = "            val units = text.sumOf { if (it in gsmExtension) 2 else 1 }\n"
+          new_units = (
+              "            var units = 0\n"
+              "            for (character in text) {\n"
+              "                units += if (character in gsmExtension) 2 else 1\n"
+              "            }\n"
+          )
+          if old_units in length:
+              length = length.replace(old_units, new_units, 1)
+          elif "var units = 0" not in length:
+              raise SystemExit("Expected GSM-7 unit calculation not found in SmsLengthCalculator.kt")
+          length = length.replace("val capacity = if (units <= 160) 160 else 153", "val capacity: Int = if (units <= 160) 160 else 153")
+          length = length.replace("val segments = if (units <= 160) 1 else (units + capacity - 1) / capacity", "val segments: Int = if (units <= 160) 1 else (units + capacity - 1) / capacity")
+          length_path.write_text(length)
+          PY
+
       - name: Run unit tests and build debug APK
         shell: bash
         run: |
