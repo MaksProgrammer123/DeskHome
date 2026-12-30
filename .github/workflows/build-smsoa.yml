@@ -1,0 +1,85 @@
+name: Build Smsoa APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [smsoa-build]
+    paths:
+      - "smsoa-archive/**"
+      - ".github/workflows/build-smsoa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-smsoa:
+    name: Build Smsoa debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Install Android command-line tools
+        shell: bash
+        run: |
+          export ANDROID_HOME="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools/latest" /tmp/android-cli
+          curl -fL --retry 3 "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip" -o /tmp/android-cli.zip
+          echo "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  /tmp/android-cli.zip" | sha256sum -c -
+          unzip -q /tmp/android-cli.zip -d /tmp/android-cli
+          cp -a /tmp/android-cli/cmdline-tools/. "$ANDROID_HOME/cmdline-tools/latest/"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
+
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Reassemble Smsoa project
+        shell: bash
+        run: |
+          cat smsoa-archive/part-aa.b64 smsoa-archive/part-ab.b64 smsoa-archive/part-ac.b64 smsoa-archive/part-ad.b64 smsoa-archive/part-ae.b64 smsoa-archive/part-af.b64 | tr -d '\r\n' | base64 --decode > /tmp/Smsoa-project.tar.xz
+          xz -t /tmp/Smsoa-project.tar.xz
+          mkdir -p "$RUNNER_TEMP/smsoa-source"
+          tar -xJf /tmp/Smsoa-project.tar.xz -C "$RUNNER_TEMP/smsoa-source"
+          test -f "$RUNNER_TEMP/smsoa-source/Smsoa/app/build.gradle.kts"
+
+      - name: Run unit tests and build debug APK
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/smsoa-source/Smsoa"
+          gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Verify APK and prepare download
+        shell: bash
+        run: |
+          APK="$RUNNER_TEMP/smsoa-source/Smsoa/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          file "$APK"
+          mkdir -p dist
+          cp "$APK" dist/Smsoa-debug.apk
+          sha256sum dist/Smsoa-debug.apk > dist/SHA256SUMS.txt
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smsoa-debug-apk
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
